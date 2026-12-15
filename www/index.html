@@ -1,0 +1,87 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#090d16">
+  <title>HDWiFiCam Viewer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo">◉</div>
+        <div>
+          <h1>HDWiFiCam</h1>
+          <p>LOCAL CAMERA VIEWER</p>
+        </div>
+      </div>
+      <span class="offline">OFFLINE READY</span>
+    </header>
+
+    <section class="connection">
+      <label for="streamUrl">Camera stream address</label>
+      <div class="url-row">
+        <input id="streamUrl" type="text"
+          placeholder="http://camera-address/stream">
+        <button id="connectBtn" class="primary">Connect</button>
+      </div>
+      <p class="hint">Connect your phone to the camera's Wi-Fi first.</p>
+    </section>
+
+    <section class="viewer">
+      <div class="viewer-top">
+        <span>LIVE VIEW</span>
+        <span id="liveStatus">● DISCONNECTED</span>
+      </div>
+
+      <div class="screen">
+        <img id="cameraImage" alt="Camera feed">
+        <video id="cameraVideo" autoplay muted playsinline></video>
+
+        <div id="placeholder">
+          <div class="camera-icon">▣</div>
+          <h2>Camera not connected</h2>
+          <p>Connect to your camera to view the live feed.</p>
+        </div>
+      </div>
+
+      <div class="viewer-bottom">
+        <span id="resolution">Resolution: --</span>
+        <span id="connectionTime">Waiting for connection</span>
+      </div>
+    </section>
+
+    <section class="controls">
+      <button id="captureBtn" disabled>
+        <span>◎</span> Capture
+      </button>
+      <button id="fullscreenBtn">
+        <span>⛶</span> Fullscreen
+      </button>
+      <button id="disconnectBtn" class="danger" disabled>
+        <span>×</span> Disconnect
+      </button>
+    </section>
+
+    <section class="gallery">
+      <div class="section-heading">
+        <h2>Captured Photos</h2>
+        <span id="photoCount">0 photos</span>
+      </div>
+      <div id="photoGallery" class="photo-gallery">
+        <p class="empty">Your captured photos will appear here.</p>
+      </div>
+    </section>
+
+    <footer>
+      HDWiFiCam Viewer · Local network only
+      <p>Camera bridge integration pending</p>
+    </footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
