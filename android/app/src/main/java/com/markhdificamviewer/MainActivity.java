@@ -8,8 +8,6 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.util.Base64;
 
-import androidx.activity.EdgeToEdge;
-
 import com.getcapacitor.BridgeActivity;
 
 import org.json.JSONObject;
@@ -29,17 +27,22 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        EdgeToEdge.enable(this);
-
-        getBridge().getWebView().addJavascriptInterface(
-                new NativeCameraBridge(),
-                "CamSkateNative"
-        );
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().addJavascriptInterface(
+                        new NativeCameraBridge(),
+                        "CamSkateNative"
+                );
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
 
         requestLocalNetworkPermission();
     }
 
     private boolean hasLocalNetworkPermission() {
+
         if (Build.VERSION.SDK_INT < 37) {
             return true;
         }
@@ -123,6 +126,14 @@ public class MainActivity extends BridgeActivity {
 
         runOnUiThread(() -> {
 
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+
+            if (getBridge() == null) {
+                return;
+            }
+
             WebView webView = getBridge().getWebView();
 
             if (webView == null) {
@@ -136,7 +147,11 @@ public class MainActivity extends BridgeActivity {
                     + detail
                     + "}));";
 
-            webView.evaluateJavascript(javascript, null);
+            try {
+                webView.evaluateJavascript(javascript, null);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
         });
     }
 
@@ -236,10 +251,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-public void onDestroy() {
+    public void onDestroy() {
 
-    stopCamera();
+        stopCamera();
 
-    super.onDestroy();
-}
+        super.onDestroy();
+    }
 }
