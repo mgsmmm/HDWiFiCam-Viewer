@@ -1,8 +1,11 @@
 
 package com.markhdificamviewer;
 
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -65,7 +68,13 @@ public class CameraPPPP {
         0x35,0xC3,0x52,0x9D,0x46,0x44,0x1E,0x17
     };
 
-    private static final int[] KEY = {0x69, 0x97, 0xCC, 0x19};
+    private static final int[] KEY = {
+        0x69, 0x97, 0xCC, 0x19
+    };
+
+    private static final byte[] VIDEO_MARKER = {
+        0x55, (byte) 0xAA, 0x15, (byte) 0xA8, 0x03, 0x00
+    };
 
     public interface Listener {
         void onStatus(String status);
@@ -77,18 +86,25 @@ public class CameraPPPP {
 
     private final Listener listener;
     private final AtomicBoolean running = new AtomicBoolean(false);
+    private final Handler mainHandler =
+            new Handler(Looper.getMainLooper());
 
     private DatagramSocket socket;
-    private InetAddress cameraAddress;
-    private int cameraPort;
+    private volatile InetAddress cameraAddress;
+    private volatile int cameraPort;
 
     private int punchCount = 0;
     private int packetIndex = 0;
     private int lastVideoFrame = -1;
-    private boolean videoOverflow = false;
 
-    private final TreeMap<Integer, byte[]> videoPackets = new TreeMap<>();
-    private final TreeMap<Integer, Boolean> videoBoundaries = new TreeMap<>();
+    private boolean videoOverflow = false;
+    private volatile boolean connectionAnnounced = false;
+
+    private final TreeMap<Integer, byte[]> videoPackets =
+            new TreeMap<>();
+
+    private final TreeMap<Integer, Boolean> videoBoundaries =
+            new TreeMap<>();
 
     public CameraPPPP(Listener listener) {
         this.listener = listener;
@@ -145,8 +161,11 @@ public class CameraPPPP {
 
                 status("Searching for camera...");
 
-                Thread receiver = new Thread(this::receiveLoop);
-                receiver.setName("CamSkate-PPPP-Receiver");
+                Thread receiver = new Thread(
+                        this::receiveLoop,
+                        "CamSkate-PPPP-Receiver"
+                );
+
                 receiver.start();
 
                 discoveryLoop();
@@ -169,14 +188,20 @@ public class CameraPPPP {
                         InetAddress.getByName("255.255.255.255");
 
                 socket.send(new DatagramPacket(
-                        discovery, discovery.length, global, PORT
+                        discovery,
+                        discovery.length,
+                        global,
+                        PORT
                 ));
 
                 InetAddress local =
                         InetAddress.getByName("192.168.0.255");
 
                 socket.send(new DatagramPacket(
-                        discovery, discovery.length, local, PORT
+                        discovery,
+                        discovery.length,
+                        local,
+                        PORT
                 ));
 
                 Thread.sleep(100);
@@ -217,6 +242,10 @@ public class CameraPPPP {
                     reportError("Receive error: " + e.getMessage());
                 }
                 break;
+            } catch (Exception e) {
+                if (running.get()) {
+                    reportError("Packet error: " + e.getMessage());
+                }
             }
         }
     }
@@ -234,6 +263,7 @@ public class CameraPPPP {
         int channel = data[5] & 255;
         int index = readUInt16(data, 6);
 
+        // Match HDWiFiCam Pro's P2P punch response.
         if (type == MSG_PUNCH) {
             if (punchCount++ < 5) {
                 try {
@@ -244,30 +274,46 @@ public class CameraPPPP {
                             packet.getPort()
                     ));
                 } catch (IOException e) {
-                    reportError(e.getMessage());
+                    reportError("Punch response error: " + e.getMessage());
                 }
             }
             return;
         }
 
+        // Match HDWiFiCam Pro's P2P-ready connection sequence.
         if (type == MSG_P2P_RDY) {
             cameraAddress = packet.getAddress();
             cameraPort = packet.getPort();
 
-            status("Camera found. Video startup paused for stability testing.");
+            if (!connectionAnnounced) {
+                connectionAnnounced = true;
 
-            if (listener != null) {
-                listener.onConnected(
-                        cameraAddress.getHostAddress(),
-                        cameraPort
-                );
+                status("Camera found. Establishing P2P connection...");
+
+                mainHandler.postDelayed(() -> {
+                    if (!running.get() || cameraAddress == null) {
+                        return;
+                    }
+
+                    status("Camera connected.");
+
+                    if (listener != null) {
+                        listener.onConnected(
+                                cameraAddress.getHostAddress(),
+                                cameraPort
+                        );
+                    }
+
+                    // Same command used by HDWiFiCam Pro after connection.
+                    requestVideo1();
+
+                }, 500);
             }
 
-            // Automatic video startup is temporarily disabled.
-            // We are testing whether video startup causes the app crash.
             return;
         }
 
+        // Keep the camera connection alive.
         if (type == MSG_ALIVE) {
             byte[] response = {
                 (byte) MCAM,
@@ -284,13 +330,12 @@ public class CameraPPPP {
             return;
         }
 
+        // HDWiFiCam Pro sends the DRW acknowledgement twice.
         sendAcknowledgement(channel, index);
 
         if (channel == 0) {
             handleCommand(data);
-        }
-
-        if (channel == 1) {
+        } else if (channel == 1) {
             handleVideo(data, index);
         }
     }
@@ -352,11 +397,7 @@ public class CameraPPPP {
             return;
         }
 
-        byte[] marker = {
-            0x55, (byte) 0xAA, 0x15, (byte) 0xA8, 0x03, 0x00
-        };
-
-        boolean boundary = startsWith(data, marker);
+        boolean boundary = startsWith(data, VIDEO_MARKER);
 
         if (boundary) {
             if (data.length < 32) {
@@ -374,11 +415,18 @@ public class CameraPPPP {
             videoPackets.put(index, data);
         }
 
+        // Prevent old packet data from growing indefinitely.
+        while (videoPackets.size() > 2500) {
+            Integer oldest = videoPackets.firstKey();
+            videoPackets.remove(oldest);
+            videoBoundaries.remove(oldest);
+        }
+
         assembleVideoFrames();
     }
 
     private void assembleVideoFrames() {
-        if (videoBoundaries.size() <= 1) {
+        if (videoBoundaries.size() < 2) {
             return;
         }
 
@@ -388,12 +436,16 @@ public class CameraPPPP {
         int start = boundaries[boundaries.length - 2];
         int end = boundaries[boundaries.length - 1];
 
-        if (start == lastVideoFrame) {
+        if (start == lastVideoFrame || end <= start) {
             return;
         }
 
-        java.io.ByteArrayOutputStream output =
-                new java.io.ByteArrayOutputStream();
+        if (end - start > 2500) {
+            return;
+        }
+
+        ByteArrayOutputStream output =
+                new ByteArrayOutputStream();
 
         for (int i = start; i < end; i++) {
             byte[] part = videoPackets.get(i);
@@ -405,13 +457,20 @@ public class CameraPPPP {
             output.write(part, 0, part.length);
         }
 
+        byte[] frame = output.toByteArray();
+
+        if (frame.length == 0) {
+            return;
+        }
+
         lastVideoFrame = start;
 
         if (listener != null) {
-            listener.onVideoFrame(output.toByteArray());
+            listener.onVideoFrame(frame);
         }
 
         videoPackets.headMap(start, false).clear();
+        videoBoundaries.headMap(start, false).clear();
     }
 
     private boolean startsWith(byte[] data, byte[] prefix) {
@@ -428,6 +487,7 @@ public class CameraPPPP {
         return true;
     }
 
+    // Same video command as HDWiFiCam Pro.
     public void requestVideo1() {
         String command =
                 "{\"pro\":\"stream\",\"cmd\":111,\"video\":1,"
@@ -472,7 +532,8 @@ public class CameraPPPP {
     }
 
     private void sendEncrypted(byte[] data) {
-        if (socket == null || cameraAddress == null) {
+        if (socket == null || socket.isClosed()
+                || cameraAddress == null) {
             return;
         }
 
@@ -521,6 +582,8 @@ public class CameraPPPP {
             return;
         }
 
+        mainHandler.removeCallbacksAndMessages(null);
+
         if (socket != null && !socket.isClosed()) {
             if (cameraAddress != null) {
                 byte[] close = {
@@ -540,6 +603,7 @@ public class CameraPPPP {
 
         cameraAddress = null;
         cameraPort = 0;
+        connectionAnnounced = false;
 
         videoPackets.clear();
         videoBoundaries.clear();
