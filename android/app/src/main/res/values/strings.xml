@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">hdwificam</string>
-    <string name="title_activity_main">hdwificam</string>
+    <string name="app_name">Cam Skate</string>
+    <string name="title_activity_main">Cam Skate</string>
     <string name="package_name">com.markhdificamviewer</string>
     <string name="custom_url_scheme">com.markhdificamviewer</string>
 </resources>
