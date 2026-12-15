@@ -7,9 +7,7 @@
     <title>Cam Skate</title>
 
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
@@ -49,9 +47,7 @@
             transition: background 0.2s ease;
         }
 
-        .download:hover {
-            background: #ffffff;
-        }
+        .download:hover { background: #ffffff; }
 
         .version {
             display: inline-block;
@@ -66,9 +62,7 @@
             transition: color 0.2s ease;
         }
 
-        .version:hover {
-            color: #eeeeeb;
-        }
+        .version:hover { color: #eeeeeb; }
 
         .overlay {
             position: fixed;
@@ -80,13 +74,13 @@
             background: rgba(0, 0, 0, 0.72);
         }
 
-        .overlay.open {
-            display: flex;
-        }
+        .overlay.open { display: flex; }
 
         .popup {
             width: 100%;
             max-width: 380px;
+            max-height: 85vh;
+            overflow-y: auto;
             padding: 25px;
             background: #1b1b1a;
             border: 1px solid #333330;
@@ -133,9 +127,7 @@
         }
 
         @media (max-width: 480px) {
-            h1 {
-                font-size: 31px;
-            }
+            h1 { font-size: 31px; }
         }
     </style>
 </head>
@@ -149,7 +141,7 @@
         </a>
 
         <button class="version" id="versionButton" type="button">
-            Version 1.0.0
+            Version 1.0.1
         </button>
     </main>
 
@@ -162,6 +154,15 @@
                 <button class="close" id="closePopup" aria-label="Close">
                     &times;
                 </button>
+            </div>
+
+            <div class="release">
+                <strong>Version 1.0.1</strong>
+                <p>
+                    Improved Android startup handling.<br>
+                    Added safer WebView and JavaScript bridge checks.<br>
+                    Updated Android compatibility settings.
+                </p>
             </div>
 
             <div class="release">
