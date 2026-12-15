@@ -1,74 +1,205 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HDWiFiCam Viewer</title>
+    <meta name="theme-color" content="#111111">
+    <title>Cam Skate</title>
+
     <style>
-        * { box-sizing: border-box; }
+        * {
+            box-sizing: border-box;
+        }
 
         body {
             margin: 0;
             min-height: 100vh;
-            display: grid;
-            place-items: center;
-            padding: 20px;
-            background: #080d18;
-            color: white;
-            font-family: Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: #111111;
+            color: #eeeeeb;
+            font-family: Arial, Helvetica, sans-serif;
         }
 
-        .card {
-            max-width: 440px;
+        main {
             width: 100%;
-            padding: 36px;
+            max-width: 390px;
             text-align: center;
-            background: #111a2b;
-            border: 1px solid #263651;
-            border-radius: 22px;
         }
 
-        h1 { font-size: 28px; }
-
-        p {
-            color: #aab7cc;
-            line-height: 1.7;
+        h1 {
+            margin: 0 0 38px;
+            font-size: 34px;
+            font-weight: 600;
+            letter-spacing: -1.5px;
         }
 
         .download {
             display: block;
-            margin-top: 28px;
-            padding: 16px;
-            background: #3478f6;
-            color: white;
+            width: 100%;
+            padding: 17px 20px;
+            background: #e8e8e3;
+            color: #151515;
             text-decoration: none;
-            border-radius: 12px;
-            font-weight: bold;
+            font-size: 14px;
+            font-weight: 600;
+            border-radius: 5px;
+            transition: background 0.2s ease;
         }
 
-        .download:hover { background: #2464d8; }
+        .download:hover {
+            background: #ffffff;
+        }
 
-        small {
-            display: block;
-            margin-top: 20px;
-            color: #8291a8;
+        .version {
+            display: inline-block;
+            margin-top: 22px;
+            padding: 4px;
+            border: 0;
+            background: none;
+            color: #777773;
+            font: inherit;
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s ease;
+        }
+
+        .version:hover {
+            color: #eeeeeb;
+        }
+
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.72);
+        }
+
+        .overlay.open {
+            display: flex;
+        }
+
+        .popup {
+            width: 100%;
+            max-width: 380px;
+            padding: 25px;
+            background: #1b1b1a;
+            border: 1px solid #333330;
+            border-radius: 7px;
+            text-align: left;
+        }
+
+        .popup-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .popup h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        .close {
+            border: 0;
+            background: none;
+            color: #888;
+            font-size: 23px;
+            cursor: pointer;
+        }
+
+        .release {
+            padding: 15px 0;
+            border-top: 1px solid #353532;
+        }
+
+        .release strong {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .release p {
+            margin: 9px 0 0;
+            color: #a5a5a0;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 31px;
+            }
         }
     </style>
 </head>
+
 <body>
-    <main class="card">
-        <h1>📷 HDWiFiCam Viewer</h1>
-        <p>
-            View your camera through its own local Wi-Fi
-            connection using your Android device.
-        </p>
+    <main>
+        <h1>Cam Skate</h1>
 
         <a class="download" href="/HDWiFiCam.apk" download>
-            Download Android APK
+            Download Android App (APK)
         </a>
 
-        <small>Version 1.0.0 · Android</small>
+        <button class="version" id="versionButton" type="button">
+            Version 1.0.0
+        </button>
     </main>
+
+    <div class="overlay" id="releasePopup">
+        <section class="popup" role="dialog" aria-modal="true"
+            aria-labelledby="releaseTitle">
+
+            <div class="popup-header">
+                <h2 id="releaseTitle">Release notes</h2>
+                <button class="close" id="closePopup" aria-label="Close">
+                    &times;
+                </button>
+            </div>
+
+            <div class="release">
+                <strong>Version 1.0.0</strong>
+                <p>
+                    Initial Cam Skate release.<br>
+                    Updated app interface and layout.<br>
+                    Simplified live view screen.<br>
+                    Added Record and Gallery controls.
+                </p>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const versionButton = document.getElementById("versionButton");
+        const popup = document.getElementById("releasePopup");
+        const closeButton = document.getElementById("closePopup");
+
+        versionButton.addEventListener("click", () => {
+            popup.classList.add("open");
+        });
+
+        closeButton.addEventListener("click", () => {
+            popup.classList.remove("open");
+        });
+
+        popup.addEventListener("click", (event) => {
+            if (event.target === popup) {
+                popup.classList.remove("open");
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                popup.classList.remove("open");
+            }
+        });
+    </script>
 </body>
 </html>
