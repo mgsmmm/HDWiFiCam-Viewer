@@ -11,14 +11,12 @@ import java.net.InetSocketAddress;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class CameraPPPP {
 
     private static final String TAG = "CamSkatePPPP";
-
     private static final int PORT = 32108;
 
     private static final int MCAM = 0xF1;
@@ -78,7 +76,6 @@ public class CameraPPPP {
     }
 
     private final Listener listener;
-
     private final AtomicBoolean running = new AtomicBoolean(false);
 
     private DatagramSocket socket;
@@ -90,11 +87,8 @@ public class CameraPPPP {
     private int lastVideoFrame = -1;
     private boolean videoOverflow = false;
 
-    private final TreeMap<Integer, byte[]> videoPackets =
-            new TreeMap<>();
-
-    private final TreeMap<Integer, Boolean> videoBoundaries =
-            new TreeMap<>();
+    private final TreeMap<Integer, byte[]> videoPackets = new TreeMap<>();
+    private final TreeMap<Integer, Boolean> videoBoundaries = new TreeMap<>();
 
     public CameraPPPP(Listener listener) {
         this.listener = listener;
@@ -114,7 +108,6 @@ public class CameraPPPP {
 
         for (int i = 0; i < data.length; i++) {
             int index = (KEY[previousByte & 3] + previousByte) & 255;
-
             int result = (data[i] & 255) ^ KEY_TABLE[index];
 
             output[i] = (byte) result;
@@ -130,9 +123,7 @@ public class CameraPPPP {
 
         for (int i = 0; i < data.length; i++) {
             int index = (KEY[previousByte & 3] + previousByte) & 255;
-
             previousByte = data[i] & 255;
-
             output[i] = (byte) (previousByte ^ KEY_TABLE[index]);
         }
 
@@ -140,19 +131,16 @@ public class CameraPPPP {
     }
 
     public void start() {
-
         if (!running.compareAndSet(false, true)) {
             return;
         }
 
         new Thread(() -> {
-
             try {
                 socket = new DatagramSocket(null);
                 socket.setReuseAddress(true);
                 socket.setBroadcast(true);
                 socket.setSoTimeout(1000);
-
                 socket.bind(new InetSocketAddress(0));
 
                 status("Searching for camera...");
@@ -167,37 +155,28 @@ public class CameraPPPP {
                 running.set(false);
                 reportError("Camera connection error: " + e.getMessage());
             }
-
         }, "CamSkate-PPPP").start();
     }
 
     private void discoveryLoop() {
-
         byte[] discovery = {
             0x2C, (byte) 0xBA, 0x5F, 0x5D
         };
 
         while (running.get() && punchCount == 0) {
-
             try {
                 InetAddress global =
                         InetAddress.getByName("255.255.255.255");
 
                 socket.send(new DatagramPacket(
-                        discovery,
-                        discovery.length,
-                        global,
-                        PORT
+                        discovery, discovery.length, global, PORT
                 ));
 
                 InetAddress local =
                         InetAddress.getByName("192.168.0.255");
 
                 socket.send(new DatagramPacket(
-                        discovery,
-                        discovery.length,
-                        local,
-                        PORT
+                        discovery, discovery.length, local, PORT
                 ));
 
                 Thread.sleep(100);
@@ -212,11 +191,9 @@ public class CameraPPPP {
     }
 
     private void receiveLoop() {
-
         byte[] buffer = new byte[65507];
 
         while (running.get()) {
-
             try {
                 DatagramPacket packet =
                         new DatagramPacket(buffer, buffer.length);
@@ -236,11 +213,9 @@ public class CameraPPPP {
             } catch (SocketTimeoutException ignored) {
 
             } catch (IOException e) {
-
                 if (running.get()) {
                     reportError("Receive error: " + e.getMessage());
                 }
-
                 break;
             }
         }
@@ -260,7 +235,6 @@ public class CameraPPPP {
         int index = readUInt16(data, 6);
 
         if (type == MSG_PUNCH) {
-
             if (punchCount++ < 5) {
                 try {
                     socket.send(new DatagramPacket(
@@ -273,16 +247,14 @@ public class CameraPPPP {
                     reportError(e.getMessage());
                 }
             }
-
             return;
         }
 
         if (type == MSG_P2P_RDY) {
-
             cameraAddress = packet.getAddress();
             cameraPort = packet.getPort();
 
-            status("Camera peer discovered.");
+            status("Camera found. Video startup paused for stability testing.");
 
             if (listener != null) {
                 listener.onConnected(
@@ -291,12 +263,12 @@ public class CameraPPPP {
                 );
             }
 
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> requestVideo1(), 500);
+            // Automatic video startup is temporarily disabled.
+            // We are testing whether video startup causes the app crash.
             return;
         }
 
         if (type == MSG_ALIVE) {
-
             byte[] response = {
                 (byte) MCAM,
                 (byte) MSG_ALIVE_ACK,
@@ -324,7 +296,6 @@ public class CameraPPPP {
     }
 
     private void sendAcknowledgement(int channel, int index) {
-
         byte[] ack = new byte[10];
 
         ack[0] = (byte) MCAM;
@@ -343,7 +314,6 @@ public class CameraPPPP {
     }
 
     private void handleCommand(byte[] data) {
-
         if (data.length < 8) {
             return;
         }
@@ -367,7 +337,6 @@ public class CameraPPPP {
     }
 
     private void handleVideo(byte[] data, int index) {
-
         if (index > 65400) {
             videoOverflow = true;
         }
@@ -390,7 +359,6 @@ public class CameraPPPP {
         boolean boundary = startsWith(data, marker);
 
         if (boundary) {
-
             if (data.length < 32) {
                 return;
             }
@@ -403,7 +371,6 @@ public class CameraPPPP {
             videoBoundaries.put(index, true);
 
         } else {
-
             videoPackets.put(index, data);
         }
 
@@ -411,7 +378,6 @@ public class CameraPPPP {
     }
 
     private void assembleVideoFrames() {
-
         if (videoBoundaries.size() <= 1) {
             return;
         }
@@ -431,9 +397,11 @@ public class CameraPPPP {
 
         for (int i = start; i < end; i++) {
             byte[] part = videoPackets.get(i);
+
             if (part == null) {
                 return;
             }
+
             output.write(part, 0, part.length);
         }
 
@@ -445,8 +413,8 @@ public class CameraPPPP {
 
         videoPackets.headMap(start, false).clear();
     }
-    private boolean startsWith(byte[] data, byte[] prefix) {
 
+    private boolean startsWith(byte[] data, byte[] prefix) {
         if (data.length < prefix.length) {
             return false;
         }
@@ -461,7 +429,6 @@ public class CameraPPPP {
     }
 
     public void requestVideo1() {
-
         String command =
                 "{\"pro\":\"stream\",\"cmd\":111,\"video\":1,"
                 + "\"user\":\"admin\",\"pwd\":\"6666\","
@@ -471,9 +438,7 @@ public class CameraPPPP {
     }
 
     public void sendCommand(String command) {
-
         byte[] data = command.getBytes(StandardCharsets.US_ASCII);
-
         byte[] payload = new byte[data.length + 8];
 
         payload[0] = 0x06;
@@ -489,7 +454,6 @@ public class CameraPPPP {
     }
 
     private void sendDRWPacket(int channel, byte[] data) {
-
         byte[] packet = new byte[data.length + 8];
 
         packet[0] = (byte) MCAM;
@@ -508,7 +472,6 @@ public class CameraPPPP {
     }
 
     private void sendEncrypted(byte[] data) {
-
         if (socket == null || cameraAddress == null) {
             return;
         }
@@ -529,19 +492,16 @@ public class CameraPPPP {
     }
 
     private int readUInt16(byte[] data, int offset) {
-
         return ((data[offset] & 255) << 8)
                 | (data[offset + 1] & 255);
     }
 
     private void writeUInt16(byte[] data, int offset, int value) {
-
         data[offset] = (byte) ((value >> 8) & 255);
         data[offset + 1] = (byte) (value & 255);
     }
 
     private void writeUInt32LE(byte[] data, int offset, int value) {
-
         data[offset] = (byte) value;
         data[offset + 1] = (byte) (value >> 8);
         data[offset + 2] = (byte) (value >> 16);
@@ -549,7 +509,6 @@ public class CameraPPPP {
     }
 
     private void reportError(String message) {
-
         Log.e(TAG, message);
 
         if (listener != null) {
@@ -558,15 +517,12 @@ public class CameraPPPP {
     }
 
     public void stop() {
-
         if (!running.getAndSet(false)) {
             return;
         }
 
         if (socket != null && !socket.isClosed()) {
-
             if (cameraAddress != null) {
-
                 byte[] close = {
                     (byte) MCAM,
                     (byte) MSG_CLOSE,
